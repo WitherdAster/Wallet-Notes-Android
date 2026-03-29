@@ -3,7 +3,15 @@ package com.fuad.walletnotescompose2.ui.screen
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
@@ -11,8 +19,18 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,15 +43,52 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.fuad.walletnotescompose2.api.RetrofitClient
-import com.fuad.walletnotescompose2.model.LoginResponse
+import com.fuad.walletnotescompose2.model.RegisterRequest
+import com.fuad.walletnotescompose2.response.RegisterResponse
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
+
+fun doRegister(
+    name: String,
+    phone: String,
+    password: String,
+    onResult: (String) -> Unit
+) {
+    val request = RegisterRequest(name, phone, password)
+    RetrofitClient.instance.register(request)
+        .enqueue(object : Callback<RegisterResponse> {
+
+            override fun onResponse(
+                call: Call<RegisterResponse>,
+                response: Response<RegisterResponse>
+            ) {
+                if (response.isSuccessful) {
+                    val body = response.body()
+                    
+                    // 🔥 More flexible check: check status OR if message indicates success
+                    val isSuccess = body?.status?.equals("success", ignoreCase = true) == true || 
+                                    body?.message?.contains("User registered successfully", ignoreCase = true) == true
+
+                    if (isSuccess) {
+                        onResult("success")
+                    } else {
+                        onResult(body?.message ?: "Gagal")
+                    }
+                } else {
+                    onResult("Response gagal")
+                }
+            }
+
+            override fun onFailure(call: Call<RegisterResponse>, t: Throwable) {
+                onResult("Error: ${t.message}")
+            }
+        })
+}
 
 @Composable
 fun RegisterScreen(navController: NavController) {
@@ -169,40 +224,22 @@ fun RegisterScreen(navController: NavController) {
             // 🔘 Register Button
             Button(
                 onClick = {
-                    if (phone.isEmpty() || user.isEmpty() || password.isEmpty()) {
-                        Toast.makeText(context, "Isi semua field!", Toast.LENGTH_SHORT).show()
+                    if (user.isEmpty() || phone.isEmpty() || password.isEmpty()) {
+                        Toast.makeText(context, "Semua field harus diisi", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    
                     isLoading = true
-                    
-                    RetrofitClient.instance.register(user, phone, password).enqueue(object : Callback<LoginResponse> {
-                        override fun onResponse(call: Call<LoginResponse>, response: Response<LoginResponse>) {
-                            isLoading = false
-                            val body = response.body()
-
-                            if (response.isSuccessful && body != null) {
-                                if (body.status == "success") {
-                                    Toast.makeText(context, body.message ?: "Registrasi Berhasil!", Toast.LENGTH_SHORT).show()
-                                    
-                                    // 🔄 BALIK KE LOGIN
-                                    navController.navigate("login") {
-                                        popUpTo("register") { inclusive = true }
-                                    }
-                                } else {
-                                    Toast.makeText(context, body.message ?: "Registrasi Gagal", Toast.LENGTH_SHORT).show()
-                                }
-                            } else {
-                                Toast.makeText(context, "Server Error: ${response.code()}", Toast.LENGTH_SHORT).show()
+                    doRegister(user, phone, password) { result ->
+                        isLoading = false
+                        if (result == "success") {
+                            Toast.makeText(context, "Registrasi Berhasil!", Toast.LENGTH_SHORT).show()
+                            navController.navigate("login") {
+                                popUpTo("register") { inclusive = true }
                             }
+                        } else {
+                            Toast.makeText(context, result, Toast.LENGTH_SHORT).show()
                         }
-
-                        override fun onFailure(call: Call<LoginResponse>, t: Throwable) {
-                            isLoading = false
-                            Log.e("REGISTER_FAIL", t.message.toString())
-                            Toast.makeText(context, "Koneksi Bermasalah", Toast.LENGTH_SHORT).show()
-                        }
-                    })
+                    }
                 },
                 enabled = !isLoading,
                 colors = ButtonDefaults.buttonColors(

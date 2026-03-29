@@ -1,6 +1,6 @@
 package com.fuad.walletnotescompose2.ui.screen.add
 
-import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +11,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,10 +33,11 @@ fun AddExpenseScreen(
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var source by remember { mutableStateOf("Manual") }
+    var isLoading by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val session = remember { SessionManager(context) }
-    val userId = session.getUserId() ?: "1"
+    val token = session.getToken() ?: ""
 
     Column(
         modifier = Modifier
@@ -78,21 +78,35 @@ fun AddExpenseScreen(
 
         Button(
             onClick = {
-                viewModel.addNote(
-                    userId = userId,
+                if (title.isEmpty() || amount.isEmpty()) {
+                    Toast.makeText(context, "Title dan Amount harus diisi", Toast.LENGTH_SHORT).show()
+                    return@Button
+                }
+
+                if (token.isEmpty()) {
+                    Toast.makeText(context, "Sesi berakhir, silakan login kembali", Toast.LENGTH_SHORT).show()
+                    navController.navigate("login") {
+                        popUpTo("dashboard") { inclusive = true }
+                    }
+                    return@Button
+                }
+
+                isLoading = true
+                viewModel.addExpense(
+                    token = token,
                     title = title,
                     amount = amount,
                     sources = source
                 ) {
-                    navController.popBackStack() // balik ke dashboard
+                    isLoading = false
+                    Toast.makeText(context, "Berhasil menambah pengeluaran", Toast.LENGTH_SHORT).show()
+                    navController.popBackStack() 
                 }
             },
+            enabled = !isLoading,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("SIMPAN")
+            Text(if (isLoading) "MENYIMPAN..." else "SIMPAN")
         }
     }
 }
-
-
-

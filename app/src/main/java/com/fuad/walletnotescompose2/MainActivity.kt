@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.*
 import com.fuad.walletnotescompose2.navigation.Screen
 import com.fuad.walletnotescompose2.ui.screen.dashboard.DashboardScreen
@@ -16,6 +17,7 @@ import com.fuad.walletnotescompose2.ui.screen.edit.EditExpenseScreen
 import com.fuad.walletnotescompose2.ui.components.BottomNavBar
 import com.fuad.walletnotescompose2.ui.screen.LoginScreen
 import com.fuad.walletnotescompose2.ui.screen.RegisterScreen
+import com.fuad.walletnotescompose2.utils.SessionManager
 
 class MainActivity : ComponentActivity() {
 
@@ -23,11 +25,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
+            val context = LocalContext.current
+            val session = SessionManager(context)
+            
+            // 🔥 Tentukan start destination berdasarkan status login
+            val startDestination = if (session.isLoggedIn()) Screen.Dashboard.route else Screen.Login.route
+
             val navController = rememberNavController()
             val navBackStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = navBackStackEntry?.destination?.route
 
-            // Hide bottom bar for Login and Register screens
+            // Sembunyikan bottom bar untuk Login dan Register
             val showBottomBar = currentRoute != Screen.Login.route && currentRoute != "register"
 
             Scaffold(
@@ -40,7 +48,7 @@ class MainActivity : ComponentActivity() {
 
                 NavHost(
                     navController = navController,
-                    startDestination = Screen.Login.route, // Set Login as the start destination
+                    startDestination = startDestination,
                     modifier = Modifier.padding(padding)
                 ) {
 
@@ -61,7 +69,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable(Screen.Profile.route) {
-                        ProfileScreen()
+                        ProfileScreen(navController)
                     }
 
                     composable(

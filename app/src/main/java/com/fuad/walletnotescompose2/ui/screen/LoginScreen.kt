@@ -30,12 +30,44 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.fuad.walletnotescompose2.api.RetrofitClient
+import com.fuad.walletnotescompose2.model.LoginRequest
 import com.fuad.walletnotescompose2.model.LoginResponse
 import com.fuad.walletnotescompose2.utils.SessionManager
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
 
+fun login(
+    phone: String,
+    password: String,
+    onResult: (Boolean, String, Int?, String?, String?) -> Unit
+) {
+    val request = LoginRequest(phone, password)
+    RetrofitClient.instance.login(request)
+        .enqueue(object : Callback<LoginResponse> {
+
+            override fun onResponse(
+                call: Call<LoginResponse>,
+                response: Response<LoginResponse>
+            ) {
+                if (response.isSuccessful) {
+                    val body = response.body()
+
+                    if (body?.user != null) {
+                        onResult(true, "Login berhasil", body.user.id, body.user.name, body.token)
+                    } else {
+                        onResult(false, body?.message ?: "Login gagal", null, null, null)
+                    }
+                } else {
+                    onResult(false, "Response error: ${response.code()} ${response.message()}", null, null, null)
+                }
+            }
+
+            override fun onFailure(call: Call<LoginResponse>, t: Throwable) {
+                onResult(false, "Error: ${t.message}", null, null, null)
+            }
+        })
+}
 @Composable
 fun LoginScreen(navController: NavController) {
     val context = LocalContext.current
@@ -107,45 +139,15 @@ fun LoginScreen(navController: NavController) {
 
             Button(
                 onClick = {
-                    if (phone.isEmpty() || password.isEmpty()) {
-                        Toast.makeText(context, "Isi semua field!", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-
                     isLoading = true
-                    RetrofitClient.instance.login(phone, password).enqueue(object : Callback<LoginResponse> {
-                        override fun onResponse(call: Call<LoginResponse>, response: Response<LoginResponse>) {
-                            isLoading = false
-                            val body = response.body()
-                            
-                            // 🔥 SAFETY CHECK: Hindari penggunaan !! pada data dari API
-                            if (response.isSuccessful && body != null) {
-                                if (body.status == "success") {
-                                    val userId = body.user_id ?: ""
-                                    val userName = body.name ?: "User"
-                                    
-                                    if (userId.isNotEmpty()) {
-                                        session.saveUser(userId, userName)
-                                        navController.navigate("dashboard") {
-                                            popUpTo("login") { inclusive = true }
-                                        }
-                                        Toast.makeText(context, body.message ?: "Login Berhasil", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "Error: User ID null", Toast.LENGTH_SHORT).show()
-                                    }
-                                } else {
-                                    Toast.makeText(context, body.message ?: "Login Gagal", Toast.LENGTH_SHORT).show()
-                                }
-                            } else {
-                                Log.e("LOGIN_ERROR", "Code: ${response.code()} Body: ${response.errorBody()?.string()}")
-                                Toast.makeText(context, "Server Error: ${response.code()}", Toast.LENGTH_SHORT).show()
+                    login(phone, password, onResult = { success, message, userId, name, token ->
+                        isLoading = false
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        if (success && userId != null && name != null) {
+                            session.saveUser(userId.toString(), name, phone, token)
+                            navController.navigate("dashboard") {
+                                popUpTo("login") { inclusive = true }
                             }
-                        }
-
-                        override fun onFailure(call: Call<LoginResponse>, t: Throwable) {
-                            isLoading = false
-                            Log.e("LOGIN_FAIL", t.message.toString())
-                            Toast.makeText(context, "Koneksi Bermasalah", Toast.LENGTH_SHORT).show()
                         }
                     })
                 },

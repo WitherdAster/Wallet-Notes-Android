@@ -1,8 +1,13 @@
 package com.fuad.walletnotescompose2.model
 
 data class LoginResponse(
-    val status: String,
-    val user_id: String?,
-    val name: String?,
-    val message: String?
+    val message: String,
+    val token: String?,
+    val user: UserData?
+)
+
+data class UserData(
+    val id: Int,
+    val name: String,
+    val phone: String
 )
